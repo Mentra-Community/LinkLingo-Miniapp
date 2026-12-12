@@ -65,6 +65,23 @@ jobs:
           if release is None:
               status, payload, content_type = call("GET", "/api/projects/15081/clusters/5783/namespaces")
               print(f"GET namespaces -> {status} {content_type} ({len(payload)} bytes)")
+              try:
+                  listed = json.loads(payload)
+              except json.JSONDecodeError:
+                  listed = None
+              names = []
+              def collect(node):
+                  if isinstance(node, dict):
+                      for key, value in node.items():
+                          if key in ("name", "namespace") and isinstance(value, str):
+                              names.append(value)
+                          else:
+                              collect(value)
+                  elif isinstance(node, list):
+                      for value in node:
+                          collect(value)
+              collect(listed)
+              print("namespaces:", sorted(set(names)))
               raise SystemExit("release was not found, nothing deleted")
           status, payload, _content_type = call("DELETE", release + "/0")
           print(f"DELETE {name} -> {status}")
