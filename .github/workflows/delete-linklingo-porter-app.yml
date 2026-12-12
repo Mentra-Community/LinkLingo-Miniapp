@@ -1,4 +1,4 @@
-# One run, then this file goes away. Deletes only linklingo-miniapp-dev.
+# One run, then this file goes away. Deletes only the linklingo-miniapp-dev release.
 name: Delete linklingo-miniapp-dev
 on:
   workflow_dispatch:
@@ -6,7 +6,7 @@ jobs:
   delete:
     runs-on: ubuntu-latest
     steps:
-      - name: Delete linklingo-miniapp-dev
+      - name: Delete the linklingo-miniapp-dev release
         env:
           PORTER_TOKEN: ${{ secrets.PORTER_DEPLOY_TOKEN }}
         run: |
@@ -15,8 +15,8 @@ jobs:
 
           token = os.environ["PORTER_TOKEN"]
           host = "https://dashboard.porter.run"
-          project = "15081"
           name = "linklingo-miniapp-dev"
+          release = f"/projects/15081/clusters/5783/namespaces/default/releases/{name}"
 
           def call(method, path):
               request = urllib.request.Request(
@@ -25,70 +25,36 @@ jobs:
                   headers={"Authorization": "Bearer " + token, "Accept": "application/json"},
               )
               try:
-                  with urllib.request.urlopen(request, timeout=30) as response:
+                  with urllib.request.urlopen(request, timeout=60) as response:
                       return response.status, response.read()
               except urllib.error.HTTPError as error:
                   return error.code, error.read()
 
-          list_paths = [
-              f"/api/v2/alpha/projects/{project}/applications",
-              f"/api/v2/projects/{project}/applications",
-              f"/api/projects/{project}/clusters/5783/applications",
-          ]
-          body = None
-          for path in list_paths:
-              status, payload = call("GET", path)
-              print(f"GET {path} -> {status} ({len(payload)} bytes)")
-              if status == 200:
-                  body = payload
-                  break
-          if body is None:
-              raise SystemExit("could not list applications")
-
-          found = []
-
-          def walk(node):
-              if isinstance(node, dict):
-                  app_name = node.get("name")
-                  app_id = node.get("id")
-                  if app_name == name and isinstance(app_id, str) and app_id:
-                      found.append(app_id)
-                  for value in node.values():
-                      walk(value)
-              elif isinstance(node, list):
-                  for value in node:
-                      walk(value)
-
-          parsed = json.loads(body)
-
-          def outline(node, path=""):
-              if isinstance(node, dict):
-                  shown = {
-                      key: value
-                      for key, value in node.items()
-                      if key.lower() in ("name", "app_name", "appname", "id", "status", "kind", "type")
-                      and isinstance(value, (str, int))
-                      and len(str(value)) < 80
-                  }
-                  if shown:
-                      print(path or "/", shown)
-                  for key, value in node.items():
-                      outline(value, f"{path}.{key}")
-              elif isinstance(node, list):
-                  print(path or "/", f"list {len(node)}")
-                  for index, value in enumerate(node[:40]):
-                      outline(value, f"{path}[{index}]")
-
-          outline(parsed)
-          walk(parsed)
-          ids = sorted(set(found))
-          print(f"matches: {len(ids)}")
-          if len(ids) != 1:
-              raise SystemExit(f"refusing to delete, expected 1 {name}")
-          app_id = ids[0]
-          status, payload = call("DELETE", f"/api/v2/alpha/projects/{project}/applications/{app_id}")
+          status, payload = call("GET", release)
+          print(f"GET release -> {status} ({len(payload)} bytes)")
+          if status != 200:
+              raise SystemExit("release was not found, nothing deleted")
+          body = json.loads(payload)
+          found = body.get("name") if isinstance(body, dict) else None
+          if found != name:
+              # Helm responses nest the release. Accept only that exact name.
+              def names(node, out):
+                  if isinstance(node, dict):
+                      if isinstance(node.get("name"), str):
+                          out.append(node["name"])
+                      for value in node.values():
+                          names(value, out)
+                  elif isinstance(node, list):
+                      for value in node:
+                          names(value, out)
+              found_names = []
+              names(body, found_names)
+              print("names:", [item for item in found_names if item == name])
+              if name not in found_names:
+                  raise SystemExit("refusing to delete a release that is not linklingo-miniapp-dev")
+          status, payload = call("DELETE", release + "/0")
           print(f"DELETE {name} -> {status}")
           if status not in (200, 202, 204):
-              print(payload[:200].decode("utf-8", "replace"))
+              print(payload[:180].decode("utf-8", "replace"))
               raise SystemExit("delete failed")
           PY
