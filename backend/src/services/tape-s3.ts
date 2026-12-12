@@ -16,6 +16,7 @@ import {metrics} from "../observability/metrics"
 import {feedbackLog, type FeedbackEntry} from "./feedback-log"
 import {HISTORY_RETENTION_DAYS, historyStore} from "./history-store"
 import {reviewLog, type ReviewEntry} from "./review-log"
+import {DirObjectStore} from "./tape-dir"
 import {flushTape, ObjectTape, setTapePersister, tapeEnabled, trackTapeWrite, type ObjectStore} from "./tape-store"
 import {transcriptLog, type TranscriptEntry} from "./transcript-log"
 
@@ -132,6 +133,34 @@ function hydrate(loaded: Awaited<ReturnType<ObjectTape["loadAll"]>>): void {
  * gloss must not depend on the archive.
  */
 export async function startTapeStore(): Promise<void> {
+  const dir = process.env.LINKLINGO_TAPE_DIR?.trim()
+  if (dir) {
+    bucketName = "local"
+    const store = new ObjectTape(new DirObjectStore(dir))
+    try {
+      const loaded = await store.loadAll()
+      const removed = await store.prune()
+      install(store)
+      hydrate(loaded)
+      historyStore.attach(new DirObjectStore(dir))
+      const historyPruned = await historyStore.prune().catch((error) => {
+        log.warn("history prune failed", {error})
+        return 0
+      })
+      log.info("tape store ready", {
+        bucket: "local",
+        transcripts: loaded.transcript.length,
+        pruned: removed,
+        historyPruned,
+      })
+    } catch (error) {
+      bucketName = null
+      setTapePersister(null)
+      tape = null
+      log.error("tape store unavailable; this pod will keep tapes in memory only", {bucket: "local", error})
+    }
+    return
+  }
   const bucket = process.env.LINKLINGO_TAPE_BUCKET?.trim()
   if (!bucket) {
     log.info("tape store disabled", {reason: "LINKLINGO_TAPE_BUCKET unset"})

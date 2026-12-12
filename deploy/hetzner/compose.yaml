@@ -1,0 +1,36 @@
+# Link Lingo on the Mandarin Hetzner box. Caddy in the mandarin stack
+# terminates TLS and proxies linklingo.5-223-45-224.sslip.io to this container.
+services:
+  linklingo:
+    build:
+      context: ../..
+      dockerfile: docker/Dockerfile
+      args:
+        MENTRA_PUBLIC_LINKLINGO_BACKEND_URL: https://linklingo.5-223-45-224.sslip.io
+    container_name: linklingo
+    env_file:
+      - /home/deploy/linklingo/.env
+    environment:
+      PORT: "80"
+      NODE_ENV: production
+      PACKAGE_NAME: com.mentra.link
+      LINKLINGO_TAPE_DIR: /data/tape
+      LINKLINGO_ALLOW_UNAUTH: "false"
+      MENTRA_AUTH_JWKS_URL: https://core.mentraglass.com/.well-known/jwks.json
+      OPENROUTER_MODEL: openai/gpt-oss-120b
+      OPENROUTER_PROVIDER: cerebras
+      OPENROUTER_ANALYST_MODEL: anthropic/claude-opus-5.5
+      OPENROUTER_ANALYST_PROVIDER: anthropic
+    restart: unless-stopped
+    volumes:
+      - tape:/data/tape
+    networks:
+      - mandarin
+
+networks:
+  mandarin:
+    external: true
+    name: server_default
+
+volumes:
+  tape:

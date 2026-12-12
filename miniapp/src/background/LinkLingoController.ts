@@ -22,6 +22,7 @@ import {CLIENT_BUILD_ID, CLIENT_VERSION} from "./identity"
 import {LearningCapture, captureModeFor, type EnqueueResult} from "./learningCapture"
 import {createLearningTransport, learningUrl, type LearningTransport} from "./learningTransport"
 import {createLogger, diagnostics, logLevel} from "./observability"
+import {linkLingoAllowed} from "./owner"
 import {cleanPrefs, loadSettings, normalizeSettings, saveSettings, settingPatch} from "./settings"
 import {extractSaveForLater} from "./saveForLater"
 import {TranscriptBuffer} from "./TranscriptBuffer"
@@ -139,6 +140,17 @@ export class LinkLingoController {
   }
 
   async start(): Promise<void> {
+    // userId arrives in CONNECT_ACK, which is after this method is called.
+    try {
+      await this.session.waitForReady()
+    } catch (error) {
+      log.info("session refused", {reason: "phone did not connect", error})
+      return
+    }
+    if (!linkLingoAllowed(this.session.userId)) {
+      log.info("session refused", {reason: "account is not Lorenzo"})
+      return
+    }
     const started = Date.now()
     log.info("session starting", {logLevel})
     this.settings = await loadSettings(this.session)

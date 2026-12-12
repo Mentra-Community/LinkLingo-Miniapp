@@ -19,7 +19,7 @@ build:
 # The miniapp bundle inlines this origin at build time, so it must name the
 # environment serving it. Verify with GET /healthz → miniapp.backendUrl.
 env:
-  MENTRA_PUBLIC_LINKLINGO_BACKEND_URL: https://linklingo-miniapp-dev.mentraglass.com
+  MENTRA_PUBLIC_LINKLINGO_BACKEND_URL: https://linklingo.5-223-45-224.sslip.io
 
 services:
   - name: backend

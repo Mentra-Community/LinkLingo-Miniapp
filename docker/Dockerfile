@@ -36,7 +36,10 @@ RUN apt-get update \
 # "dev". build.ts inlines it so a gloss can name the bundle that produced it.
 COPY build-id.txt ./
 COPY miniapp ./miniapp
-RUN cd miniapp && bun run build.ts
+# Bun 1.4 does not walk up to the workspace install when the build runs inside
+# miniapp/, so the workspace packages are linked explicitly.
+RUN ln -s /app/node_modules /app/miniapp/node_modules \
+ && cd miniapp && bun run build.ts
 
 # Flat zip (miniapp.json at the root, dist/ contents beside it) — the layout
 # the phone-side unpacker requires, identical to `mentra-miniapp pack` output.

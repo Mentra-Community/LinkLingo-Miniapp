@@ -2,6 +2,7 @@ import {MentraAuthError, createMentraAuth, type HonoLikeContext} from "@mentra/a
 
 import {createLogger} from "../observability/logger"
 import {metrics} from "../observability/metrics"
+import {linkLingoAllowed} from "../services/owner"
 import {noteAuthDuration, noteAuthenticatedUser} from "./observability"
 
 const log = createLogger("auth")
@@ -77,10 +78,15 @@ export function mentraAuthMiddleware() {
         // a prod token arriving at a dev-configured backend looks identical to
         // a forged one until you know this.
         const verifyMs = Date.now() - started
-        metrics.increment("auth_results_total", {outcome: "ok"})
-        metrics.increment("auth_keyring_hits_total", {keyring: label})
         metrics.observe("auth_verify_duration", verifyMs)
         noteAuthDuration(verifyMs)
+        if (!linkLingoAllowed(verified.mentraUserId)) {
+          metrics.increment("auth_results_total", {outcome: "rejected"})
+          log.info("token rejected", {reason: "account is not Lorenzo"})
+          return c.json({error: "LinkLingo is not available for this account"}, 403)
+        }
+        metrics.increment("auth_results_total", {outcome: "ok"})
+        metrics.increment("auth_keyring_hits_total", {keyring: label})
         noteAuthenticatedUser(verified.mentraUserId)
         log.debug("token verified", {
           keyring: label,
