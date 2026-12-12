@@ -59,7 +59,28 @@ jobs:
                   for value in node:
                       walk(value)
 
-          walk(json.loads(body))
+          parsed = json.loads(body)
+
+          def outline(node, path=""):
+              if isinstance(node, dict):
+                  shown = {
+                      key: value
+                      for key, value in node.items()
+                      if key.lower() in ("name", "app_name", "appname", "id", "status", "kind", "type")
+                      and isinstance(value, (str, int))
+                      and len(str(value)) < 80
+                  }
+                  if shown:
+                      print(path or "/", shown)
+                  for key, value in node.items():
+                      outline(value, f"{path}.{key}")
+              elif isinstance(node, list):
+                  print(path or "/", f"list {len(node)}")
+                  for index, value in enumerate(node[:40]):
+                      outline(value, f"{path}[{index}]")
+
+          outline(parsed)
+          walk(parsed)
           ids = sorted(set(found))
           print(f"matches: {len(ids)}")
           if len(ids) != 1:
