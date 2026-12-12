@@ -22,7 +22,11 @@ jobs:
               request = urllib.request.Request(
                   host + path,
                   method=method,
-                  headers={"Authorization": "Bearer " + token, "Accept": "application/json"},
+                  headers={
+                      "Authorization": "Bearer " + token,
+                      "Accept": "application/json",
+                      "User-Agent": "porter-cli",
+                  },
               )
               try:
                   with urllib.request.urlopen(request, timeout=60) as response:
