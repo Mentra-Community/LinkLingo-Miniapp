@@ -81,8 +81,41 @@ jobs:
                       for value in node:
                           collect(value)
               collect(listed)
-              print("namespaces:", sorted(set(names)))
-              raise SystemExit("release was not found, nothing deleted")
+              app_status, app_payload, app_type = call(
+                  "GET", f"/api/projects/15081/clusters/5783/apps/{name}"
+              )
+              print(f"GET apps/{name} -> {app_status} {app_type}")
+              matches = []
+              for namespace in sorted(set(names)):
+                  rel_status, rel_payload, rel_type = call(
+                      "GET",
+                      f"/api/projects/15081/clusters/5783/namespaces/{namespace}/releases",
+                  )
+                  rel_names = []
+                  def collect_rel(node):
+                      if isinstance(node, dict):
+                          value = node.get("name")
+                          if isinstance(value, str):
+                              rel_names.append(value)
+                          for child in node.values():
+                              collect_rel(child)
+                      elif isinstance(node, list):
+                          for child in node:
+                              collect_rel(child)
+                  if rel_status == 200 and "json" in rel_type:
+                      try:
+                          collect_rel(json.loads(rel_payload))
+                      except json.JSONDecodeError:
+                          pass
+                  hit = sorted({item for item in rel_names if "link" in item.lower()})
+                  if hit:
+                      matches.append((namespace, hit))
+                      print(namespace, hit)
+              if len(matches) == 1 and matches[0][1] == [name]:
+                  release = f"/api/projects/15081/clusters/5783/namespaces/{matches[0][0]}/releases/{name}"
+              else:
+                  print(f"link releases: {len(matches)}")
+                  raise SystemExit("release was not found, nothing deleted")
           status, payload, _content_type = call("DELETE", release + "/0")
           print(f"DELETE {name} -> {status}")
           if status not in (200, 202, 204):
