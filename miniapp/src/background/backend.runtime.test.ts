@@ -46,9 +46,20 @@ describe("backend requests without Headers or URLSearchParams", () => {
   })
 
   test("a transcript report leaves the phone and keeps its headers", async () => {
-    const {session, calls} = fakeSession()
+    let arrived: (call: {url: string; headers: unknown}) => void = () => {}
+    const seen = new Promise<{url: string; headers: unknown}>((resolve) => {
+      arrived = resolve
+    })
+    const session = {
+      auth: {
+        fetch: async (url: string, init: {headers?: unknown}) => {
+          arrived({url, headers: init.headers})
+          return new Response("{}", {status: 200})
+        },
+      },
+    }
     setPrefs({alpha: true})
-    reportTranscript(session, {
+    reportTranscript(session as never, {
       text: "I have a bad connection",
       inputLanguage: "zh",
       outputLanguage: "en",
@@ -56,10 +67,14 @@ describe("backend requests without Headers or URLSearchParams", () => {
       mode: "gloss-captions",
       disposition: "reverse_gloss",
     })
-    await new Promise((resolve) => setTimeout(resolve, 10))
-    expect(calls).toHaveLength(1)
-    expect(calls[0]!.url.endsWith("/api/transcript")).toBe(true)
-    expect(calls[0]!.headers).toEqual({
+    const call = await Promise.race([
+      seen,
+      new Promise<{url: string; headers: unknown}>((_, reject) =>
+        setTimeout(() => reject(new Error("transcript request never left the phone")), 1000),
+      ),
+    ])
+    expect(call.url.endsWith("/api/transcript")).toBe(true)
+    expect(call.headers).toEqual({
       "Content-Type": "application/json",
       "X-LinkLingo-Prefs": encodeURIComponent(JSON.stringify({alpha: true})),
     })
