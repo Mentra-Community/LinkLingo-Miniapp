@@ -6,10 +6,11 @@ jobs:
   delete:
     runs-on: ubuntu-latest
     steps:
-      - name: Setup porter
-        uses: porter-dev/setup-porter@v0.1.0
-        with:
-          tagged_release: 0.68.49
+      - name: Install porter 0.68.49
+        run: |
+          curl -fsSL -o /tmp/porter "https://github.com/porter-dev/releases/releases/download/v0.68.49/porter_0.68.49_linux_amd64"
+          install -m 755 /tmp/porter /usr/local/bin/porter
+          porter version
       - name: Delete linklingo-miniapp-dev
         run: porter delete application linklingo-miniapp-dev
         env:
