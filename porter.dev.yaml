@@ -1,6 +1,6 @@
-# Porter v2 — DEV. Secrets from Doppler project `linklingo` / config `dev`.
-#
-#   porter apply -f ./porter.dev.yaml
+# Backend URL for the phone bundle. miniapp-publish.yml reads the
+# MENTRA_PUBLIC_LINKLINGO_BACKEND_URL line below. The API runs on the Hetzner
+# box; this file is not applied.
 
 version: v2
 name: linklingo-miniapp-dev

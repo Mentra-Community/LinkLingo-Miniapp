@@ -6,9 +6,8 @@ name: Publish the miniapp
 # environment named after it, which only main may deploy to. A version a host already has is skipped,
 # so publishing happens when miniapp.json's version is bumped.
 #
-# The bundle calls the backend main deploys (porter.dev.yaml), and the deploy workflow calls this once
-# that backend is deployed. .github/scripts/publish-miniapp-r2.ts is a copy of MentraOS's, where its
-# tests live.
+# The bundle's backend URL is the MENTRA_PUBLIC_LINKLINGO_BACKEND_URL line in porter.dev.yaml.
+# .github/scripts/publish-miniapp-r2.ts is a copy of MentraOS's, where its tests live.
 
 on:
   workflow_call:

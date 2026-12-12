@@ -1,0 +1,17 @@
+# One run, then this file goes away. Deletes only the named Porter app.
+name: Delete linklingo-miniapp-dev
+on:
+  workflow_dispatch:
+jobs:
+  delete:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Setup porter
+        uses: porter-dev/setup-porter@v0.1.0
+      - name: Delete linklingo-miniapp-dev
+        run: porter delete application linklingo-miniapp-dev
+        env:
+          PORTER_CLUSTER: "5783"
+          PORTER_HOST: https://dashboard.porter.run
+          PORTER_PROJECT: "15081"
+          PORTER_TOKEN: ${{ secrets.PORTER_DEPLOY_TOKEN }}
