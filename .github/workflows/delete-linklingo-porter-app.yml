@@ -8,6 +8,8 @@ jobs:
     steps:
       - name: Setup porter
         uses: porter-dev/setup-porter@v0.1.0
+        with:
+          tagged_release: 0.68.49
       - name: Delete linklingo-miniapp-dev
         run: porter delete application linklingo-miniapp-dev
         env:
