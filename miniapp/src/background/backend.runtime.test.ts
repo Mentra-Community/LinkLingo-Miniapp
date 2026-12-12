@@ -1,6 +1,7 @@
 import {afterEach, beforeEach, describe, expect, test} from "bun:test"
 
 import {reportTranscript, requestConfig, requestView, setPrefs} from "./backend"
+import {diagnostics} from "./observability"
 
 /**
  * The phone runs the background bundle in JavaScriptCore / QuickJS, whose
@@ -70,7 +71,14 @@ describe("backend requests without Headers or URLSearchParams", () => {
     const call = await Promise.race([
       seen,
       new Promise<{url: string; headers: unknown}>((_, reject) =>
-        setTimeout(() => reject(new Error("transcript request never left the phone")), 1000),
+        setTimeout(() => {
+          const counters = diagnostics.snapshot().counters
+          reject(
+            new Error(
+              `transcript request never left the phone (reports=${counters["transcript.reports"] ?? 0}, transportErrors=${counters["transcript.transport_error"] ?? 0})`,
+            ),
+          )
+        }, 1000),
       ),
     ])
     expect(call.url.endsWith("/api/transcript")).toBe(true)

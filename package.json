@@ -23,7 +23,7 @@
     "typecheck": "bun run typecheck:backend && bun run typecheck:miniapp",
     "typecheck:backend": "cd backend && tsc -p tsconfig.json --noEmit",
     "typecheck:miniapp": "cd miniapp && tsc -p tsconfig.json --noEmit",
-    "test": "LOG_LEVEL=silent bun test backend/src/api backend/src/observability backend/src/services miniapp/src/background",
+    "test": "LOG_LEVEL=silent bun test --isolate backend/src/api backend/src/observability backend/src/services miniapp/src/background",
     "qr": "bun scripts/make-install-qr.ts",
     "publish:draft": "bun scripts/publish-draft.ts",
     "freq:build": "bun backend/scripts/build-frequency-data.ts",
