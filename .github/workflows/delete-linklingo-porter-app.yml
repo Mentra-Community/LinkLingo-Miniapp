@@ -30,12 +30,13 @@ jobs:
               )
               try:
                   with urllib.request.urlopen(request, timeout=60) as response:
-                      return response.status, response.read()
+                      return response.status, response.read(), response.headers.get("Content-Type", "")
               except urllib.error.HTTPError as error:
-                  return error.code, error.read()
+                  return error.code, error.read(), error.headers.get("Content-Type", "")
 
-          status, payload = call("GET", release)
-          print(f"GET release -> {status} ({len(payload)} bytes)")
+          status, payload, content_type = call("GET", release)
+          print(f"GET release -> {status} ({len(payload)} bytes) {content_type}")
+          print("starts:", payload[:80].replace(token.encode(), b"[redacted]"))
           if status != 200:
               text = payload.decode("utf-8", "replace")
               text = text.replace(token, "[redacted]")
@@ -59,7 +60,7 @@ jobs:
               print("names:", [item for item in found_names if item == name])
               if name not in found_names:
                   raise SystemExit("refusing to delete a release that is not linklingo-miniapp-dev")
-          status, payload = call("DELETE", release + "/0")
+          status, payload, _content_type = call("DELETE", release + "/0")
           print(f"DELETE {name} -> {status}")
           if status not in (200, 202, 204):
               print(payload[:180].decode("utf-8", "replace"))
