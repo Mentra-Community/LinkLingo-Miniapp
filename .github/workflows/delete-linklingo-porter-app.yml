@@ -33,6 +33,9 @@ jobs:
           status, payload = call("GET", release)
           print(f"GET release -> {status} ({len(payload)} bytes)")
           if status != 200:
+              text = payload.decode("utf-8", "replace")
+              text = text.replace(token, "[redacted]")
+              print(text[:500])
               raise SystemExit("release was not found, nothing deleted")
           body = json.loads(payload)
           found = body.get("name") if isinstance(body, dict) else None
