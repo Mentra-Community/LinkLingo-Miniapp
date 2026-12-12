@@ -16,7 +16,10 @@ jobs:
           token = os.environ["PORTER_TOKEN"]
           host = "https://dashboard.porter.run"
           name = "linklingo-miniapp-dev"
-          release = f"/api/projects/15081/clusters/5783/namespaces/default/releases/{name}"
+          candidates = [
+              f"/api/projects/15081/clusters/5783/namespaces/default/releases/{name}",
+              f"/api/projects/15081/clusters/5783/namespaces/{name}/releases/{name}",
+          ]
 
           def call(method, path):
               request = urllib.request.Request(
@@ -34,37 +37,38 @@ jobs:
               except urllib.error.HTTPError as error:
                   return error.code, error.read(), error.headers.get("Content-Type", "")
 
-          status, payload, content_type = call("GET", release)
-          print(f"GET release -> {status} ({len(payload)} bytes) {content_type}")
-          if "json" not in content_type:
-              print("starts:", payload[:40])
-              raise SystemExit("release endpoint did not return JSON, nothing deleted")
-          if status != 200:
-              text = payload.decode("utf-8", "replace")
-              text = text.replace(token, "[redacted]")
-              print(text[:500])
-              raise SystemExit("release was not found, nothing deleted")
-          body = json.loads(payload)
-          found = body.get("name") if isinstance(body, dict) else None
-          if found != name:
-              # Helm responses nest the release. Accept only that exact name.
-              def names(node, out):
+          def contains_name(payload):
+              try:
+                  body = json.loads(payload)
+              except json.JSONDecodeError:
+                  return False
+              found = []
+              def walk(node):
                   if isinstance(node, dict):
-                      if isinstance(node.get("name"), str):
-                          out.append(node["name"])
+                      if node.get("name") == name:
+                          found.append(name)
                       for value in node.values():
-                          names(value, out)
+                          walk(value)
                   elif isinstance(node, list):
                       for value in node:
-                          names(value, out)
-              found_names = []
-              names(body, found_names)
-              print("names:", [item for item in found_names if item == name])
-              if name not in found_names:
-                  raise SystemExit("refusing to delete a release that is not linklingo-miniapp-dev")
+                          walk(value)
+              walk(body)
+              return bool(found)
+
+          release = None
+          for path in candidates:
+              status, payload, content_type = call("GET", path)
+              print(f"GET {path.split('/namespaces/')[-1]} -> {status} {content_type}")
+              if status == 200 and "json" in content_type and contains_name(payload):
+                  release = path
+                  break
+          if release is None:
+              status, payload, content_type = call("GET", "/api/projects/15081/clusters/5783/namespaces")
+              print(f"GET namespaces -> {status} {content_type} ({len(payload)} bytes)")
+              raise SystemExit("release was not found, nothing deleted")
           status, payload, _content_type = call("DELETE", release + "/0")
           print(f"DELETE {name} -> {status}")
           if status not in (200, 202, 204):
-              print(payload[:180].decode("utf-8", "replace"))
+              print(payload[:180].decode("utf-8", "replace").replace(token, "[redacted]"))
               raise SystemExit("delete failed")
           PY
