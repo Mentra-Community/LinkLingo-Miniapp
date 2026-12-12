@@ -16,7 +16,7 @@ jobs:
           token = os.environ["PORTER_TOKEN"]
           host = "https://dashboard.porter.run"
           name = "linklingo-miniapp-dev"
-          release = f"/projects/15081/clusters/5783/namespaces/default/releases/{name}"
+          release = f"/api/projects/15081/clusters/5783/namespaces/default/releases/{name}"
 
           def call(method, path):
               request = urllib.request.Request(
@@ -36,7 +36,9 @@ jobs:
 
           status, payload, content_type = call("GET", release)
           print(f"GET release -> {status} ({len(payload)} bytes) {content_type}")
-          print("starts:", payload[:80].replace(token.encode(), b"[redacted]"))
+          if "json" not in content_type:
+              print("starts:", payload[:40])
+              raise SystemExit("release endpoint did not return JSON, nothing deleted")
           if status != 200:
               text = payload.decode("utf-8", "replace")
               text = text.replace(token, "[redacted]")
