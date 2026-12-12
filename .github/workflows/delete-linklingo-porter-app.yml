@@ -111,6 +111,21 @@ jobs:
                   if hit:
                       matches.append((namespace, hit))
                       print(namespace, hit)
+              target = "95380467-4a76-458d-b12a-df66cf0c362b"
+              target_status, target_payload, target_type = call(
+                  "GET",
+                  f"/api/v2/projects/15081/deployment-targets/{target}/applications",
+              )
+              print(f"GET target applications -> {target_status} {target_type} ({len(target_payload)} bytes)")
+              target_names = []
+              if target_status == 200 and "json" in target_type:
+                  rel_names.clear()
+                  try:
+                      collect_rel(json.loads(target_payload))
+                  except json.JSONDecodeError:
+                      pass
+                  target_names = sorted({item for item in rel_names if "link" in item.lower()})
+              print("target link names:", target_names)
               if len(matches) == 1 and matches[0][1] == [name]:
                   release = f"/api/projects/15081/clusters/5783/namespaces/{matches[0][0]}/releases/{name}"
               else:
